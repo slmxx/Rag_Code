@@ -1,9 +1,9 @@
 """Compare plusieurs expériences run_eval (métriques de recherche) dans un seul tableau.
 
-Usage (à la racine du projet) :
+Usage :
     python compare_runs.py voyage_dev gemini_dev hybrid_dev voyage_bge_dev gemini_bge_dev hybrid_bge_dev
 
-Lit llamaindex_pipeline/evaluation/runs/results_<label>.csv pour chaque label.
+Lit rag_pipeline/evaluation/runs/results_<label>.csv pour chaque label.
 """
 import sys
 
