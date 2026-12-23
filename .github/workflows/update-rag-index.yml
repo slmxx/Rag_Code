@@ -1,0 +1,62 @@
+name: Mise a jour incrementale de l'index RAG
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rag-index
+
+jobs:
+  update-index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Recuperer l'index
+        run: |
+          git fetch origin chroma-index
+          git worktree add ../chroma-index-wt origin/chroma-index
+          rm -rf llamaindex_pipeline/storage
+          cp -r ../chroma-index-wt/llamaindex_pipeline/storage llamaindex_pipeline/storage
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependances
+        run: |
+          pip install chromadb llama-index llama-index-vector-stores-chroma \
+            llama-index-embeddings-huggingface llama-index-llms-google-genai \
+            llama-index-readers-github python-dotenv requests \
+            tree-sitter "tree-sitter-language-pack<1.0"
+
+      - name: Fichiers modifies
+        run: |
+          git diff --name-status ${{ github.event.before }} ${{ github.event.after }} > changed_files.txt
+          cat changed_files.txt
+
+      - name: Reindexation
+        env:
+          GITHUB_TOKEN_RAG: ${{ secrets.RAG_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RAG_GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REPO_OWNER: slmxx
+          REPO_NAME: Rag_Code
+        run: python llamaindex_pipeline/incremental_update.py changed_files.txt
+
+      - name: Sauvegarder l'index
+        run: |
+          git config user.name "rag-bot"
+          git config user.email "rag-bot@users.noreply.github.com"
+          cd ../chroma-index-wt
+          rm -rf llamaindex_pipeline/storage
+          cp -r $GITHUB_WORKSPACE/llamaindex_pipeline/storage llamaindex_pipeline/storage
+          git add llamaindex_pipeline/storage
+          git commit -m "Mise a jour de l'index (${{ github.sha }})" || echo "Rien a commit"
+          git push origin HEAD:chroma-index
